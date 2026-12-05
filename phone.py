@@ -238,7 +238,7 @@ class Phone:
             exe = os.path.realpath(_pmd3_exe())
             self.log("starting the admin tunnel - approve the Windows admin prompt")
             import ctypes
-            ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, ("pmd3 " if FROZEN else "") + "remote tunneld", None, 7)
+            ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, ("pmd3 " if FROZEN else "") + "remote tunneld --no-wifi --no-mobdev2 --no-usb", None, 7)  # cable only: a second (Wi-Fi/RSD) tunnel for the same phone replaced ours every ~30 s
             t0 = time.monotonic()
             said = False
             while not udids and time.monotonic() - t0 < timeout:
