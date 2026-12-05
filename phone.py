@@ -33,6 +33,9 @@ FROZEN = getattr(sys, "frozen", False)          # running as the packaged SpaceM
 HELPER = os.path.join(os.path.dirname(sys.executable), "SpaceManBotHelper.exe")
 
 
+_FW_OK = False
+
+
 def ensure_firewall(log=print, timeout: float = 60) -> None:
     """Packaged exe only: the phone's video comes back over the tunnel as inbound traffic, and
     Windows Firewall drops it for a program it hasn't seen. Add an allow rule for the helper once
@@ -42,11 +45,19 @@ def ensure_firewall(log=print, timeout: float = 60) -> None:
     name = "Space Man Bot helper - " + os.path.dirname(HELPER)
     flags = subprocess.CREATE_NO_WINDOW
 
+    global _FW_OK
+    if _FW_OK:
+        return
+
     def have() -> bool:
-        r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={name}"],
-                           capture_output=True, creationflags=flags)
+        # look the rule up by program path (netsh's name= lookup never matched this name, so the
+        # bot asked for admin and waited a minute on every connect)
+        ps = ("if (Get-NetFirewallApplicationFilter -Program '" + HELPER.replace("'", "''") +
+              "' -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }")
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, creationflags=flags)
         return r.returncode == 0
     if have():
+        _FW_OK = True
         return
     log("allowing the phone video through Windows Firewall - approve the admin prompt")
     import ctypes
@@ -57,7 +68,8 @@ def ensure_firewall(log=print, timeout: float = 60) -> None:
     t0 = time.monotonic()
     while not have() and time.monotonic() - t0 < timeout:
         time.sleep(1)
-    log("firewall rule added" if have() else "no firewall rule - the phone video may not come through")
+    _FW_OK = have()
+    log("firewall rule added" if _FW_OK else "no firewall rule - the phone video may not come through")
 
 
 def _pmd3_exe() -> str:
