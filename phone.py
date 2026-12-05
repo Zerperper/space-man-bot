@@ -295,6 +295,8 @@ class Phone:
 
     def start_server(self, udid: str = "") -> None:
         """Video-only screen server over the admin tunnel (see screen_server.py)."""
+        if udid:
+            self._udid = udid
         self.mount_ddi(udid)
         here = os.path.dirname(os.path.abspath(__file__))
         exe = sys.executable
@@ -400,10 +402,27 @@ class Phone:
     def _revive(self) -> None:
         """The screen server is gone (phone hiccup, crash): start a fresh one."""
         if not self.tunnel_udids() and self.tunneld_running():
-            if not getattr(self, "_said_unplugged", False):
-                self.log("phone unplugged - waiting for it to come back")
-                self._said_unplugged = True
-            return
+            # the tunnel dropped but the phone may still be on the cable: ask for a new
+            # tunnel right away instead of waiting a minute for tunneld to notice
+            udid = getattr(self, "_udid", "")
+            if udid:
+                self.log("phone link dropped - rebuilding it")
+                for path in (f"/cancel?udid={udid}", f"/start-tunnel?udid={udid}&connection_type=usbmux"):
+                    try:
+                        conn = http.client.HTTPConnection("127.0.0.1", 49151, timeout=30)
+                        conn.request("GET", path)
+                        conn.getresponse().read()
+                        conn.close()
+                    except (OSError, http.client.HTTPException):
+                        pass
+                t0 = time.monotonic()
+                while not self.tunnel_udids() and time.monotonic() - t0 < 15:
+                    time.sleep(0.5)
+            if not self.tunnel_udids():
+                if not getattr(self, "_said_unplugged", False):
+                    self.log("phone unplugged - waiting for it to come back")
+                    self._said_unplugged = True
+                return
         self._said_unplugged = False
         self.log("screen server is down - restarting it")
         try:
