@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import urllib.request
 
-VERSION = "1.0"
+VERSION = "1.1"
 REPO = "Zerperper/space-man-bot"
 RELEASES = f"https://github.com/{REPO}/releases/latest"
 

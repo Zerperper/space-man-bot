@@ -307,8 +307,11 @@ class App(ctk.CTk):
 
     # ------------------------------------------------------------------
     def connect(self):
-        if isinstance(self.source, Phone):
+        if isinstance(self.source, Phone) and self.source.live():
             self.log("already connected")
+            return
+        if isinstance(self.source, Phone) and self.source.connecting:
+            self.log("still connecting - wait for it")
             return
         self._close_source()
         phone = Phone(log=self.log)

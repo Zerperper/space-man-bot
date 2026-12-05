@@ -221,7 +221,7 @@ class Phone:
         except (OSError, http.client.HTTPException):
             return False
 
-    def ensure_tunnel(self, timeout: float = 40) -> str:
+    def ensure_tunnel(self, timeout: float = 90) -> str:
         """Start the admin tunnel if it isn't running (Windows asks for admin
         once) and return the phone's UDID."""
         udids = self.tunnel_udids()
@@ -240,11 +240,18 @@ class Phone:
             import ctypes
             ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, ("pmd3 " if FROZEN else "") + "remote tunneld", None, 7)
             t0 = time.monotonic()
+            said = False
             while not udids and time.monotonic() - t0 < timeout:
                 time.sleep(1)
                 udids = self.tunnel_udids()
+                if not said and time.monotonic() - t0 > 20:
+                    said = True
+                    self.log("tunnel is running - waiting for the phone (keep it unlocked)" if self.tunneld_running()
+                             else "the admin tunnel hasn't started - did you click Yes on the admin prompt?")
         if not udids:
-            raise RuntimeError("no iPhone tunnel - is the phone plugged in, unlocked and trusted?")
+            if not self.tunneld_running():
+                raise RuntimeError("the admin tunnel didn't start - press Connect and click Yes on the Windows admin prompt")
+            raise RuntimeError("no iPhone tunnel - unplug the phone, plug it back in, unlock it, and press Connect again")
         self.log(f"tunnel ready for {udids[0]}")
         return udids[0]
 
